@@ -289,3 +289,77 @@ def log_audit_result(evidence_id, result_message, status):
         conn.close()
 
 
+
+
+# ── Password hashing helpers (bcrypt) ─────────────────────────────────────────
+import bcrypt as _bcrypt
+
+
+def hash_password(plain: str) -> str:
+    """
+    Hash a plain-text password with bcrypt.
+
+    Returns a UTF-8 string suitable for storing in the DB.
+    bcrypt automatically embeds a random salt, so the same password
+    produces a different hash on every call — safe against rainbow tables.
+    """
+    return _bcrypt.hashpw(plain.encode("utf-8"), _bcrypt.gensalt()).decode("utf-8")
+
+
+def check_password(plain: str, hashed: str) -> bool:
+    """
+    Verify a plain-text password against a stored bcrypt hash.
+
+    Returns True if they match, False otherwise.
+    Timing-safe: bcrypt's checkpw uses a constant-time comparison.
+    """
+    try:
+        return _bcrypt.checkpw(plain.encode("utf-8"), hashed.encode("utf-8"))
+    except Exception:
+        return False
+
+
+def set_personnel_password(badge: str, plain_password: str) -> bool:
+    """
+    Store a bcrypt-hashed password for a personnel record.
+
+    Requires the personnel table to have a `password_hash VARCHAR(255)` column.
+    Run upgrade_db.py first to add this column if it doesn't exist yet.
+    """
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    try:
+        hashed = hash_password(plain_password)
+        cursor.execute(
+            "UPDATE personnel SET password_hash = %s WHERE badge_number = %s",
+            (hashed, badge),
+        )
+        conn.commit()
+        return cursor.rowcount > 0
+    except Exception as e:
+        print(f"Error setting password: {e}")
+        return False
+    finally:
+        conn.close()
+
+
+def verify_personnel_login(badge: str, plain_password: str) -> bool:
+    """
+    Authenticate a personnel member by badge + password.
+
+    Returns True if the badge exists and the password matches the stored hash.
+    """
+    conn = get_db_connection()
+    cursor = conn.cursor(dictionary=True)
+    try:
+        cursor.execute(
+            "SELECT password_hash FROM personnel WHERE badge_number = %s", (badge,)
+        )
+        row = cursor.fetchone()
+        if not row or not row.get("password_hash"):
+            return False
+        return check_password(plain_password, row["password_hash"])
+    except Exception:
+        return False
+    finally:
+        conn.close()
