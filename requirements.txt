@@ -1,8 +1,27 @@
-mysql-connector
-python-dotenv
-cryptography
-streamlit
-pandas
-ruff
-fpdf
-bcrypt
+# ── Database ──────────────────────────────────────────────────────────────────
+# NOTE: the correct package is mysql-connector-python, NOT mysql-connector
+# (mysql-connector is an old unmaintained fork that does not install cleanly
+#  on Python 3.10+ and was removed from PyPI in 2023)
+mysql-connector-python==9.1.0
+
+# ── Environment & configuration ───────────────────────────────────────────────
+python-dotenv==1.0.1
+
+# ── Cryptography (SHA-256 chain hashing) ──────────────────────────────────────
+cryptography==44.0.0
+
+# ── UI framework ─────────────────────────────────────────────────────────────
+streamlit==1.41.0
+
+# ── Data handling ────────────────────────────────────────────────────────────
+pandas==2.2.3
+
+# ── Linting ───────────────────────────────────────────────────────────────────
+ruff==0.8.4
+
+# ── PDF report generation ─────────────────────────────────────────────────────
+# fpdf2 is the actively maintained successor to fpdf; install as fpdf2, import as fpdf
+fpdf2==2.8.1
+
+# ── Password hashing (used in personnel authentication) ───────────────────────
+bcrypt==4.2.1
