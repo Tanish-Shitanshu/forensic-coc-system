@@ -1,3 +1,4 @@
+import re
 import streamlit as st
 import datetime
 import db_manager
@@ -91,34 +92,54 @@ else:
                 storage_selection = st.selectbox("Initial Storage Location", load_locations_dropdown())
                 
             submitted = st.form_submit_button("Log Evidence")
-            if submitted and evidence_id:
-                now = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-                badge_number = st.session_state['current_user_badge']
-                location_id = extract_id(storage_selection)
-                
-                ev_payload = {
-                    "evidence_id": evidence_id, "case_id": case_id, "item_type": item_type,
-                    "description": description, "collection_location": collection_location,
-                    "collected_by_badge": badge_number, "collected_at": now,
-                    "current_location_id": location_id, "digital_hash": None 
-                }
-                
-                transfer_payload = {
-                    "evidence_id": evidence_id, "transferred_by_badge": badge_number, 
-                    "received_by_badge": badge_number, "reason": "Initial Intake",
-                    "transfer_time": now, "previous_hash": "GENESIS_HASH"
-                }
-                
-                try:
-                    db_manager.insert_evidence(ev_payload) 
-                    success = crypto_ledger.process_new_transfer(transfer_payload)
-                    if success:
-                        st.success(f"✅ Evidence {evidence_id} successfully logged.")
-                        
-                    else:
-                        st.error("Failed to generate cryptographic seal.")
-                except Exception as e:
-                    st.error(f"Database Error: {e}")
+            if submitted:
+                # ── Input validation ──────────────────────────────────────
+                errors = []
+                EVIDENCE_ID_RE = re.compile(r"^EV-\d{4}-\d{3,6}$")
+                if not evidence_id.strip():
+                    errors.append("Evidence ID is required.")
+                elif not EVIDENCE_ID_RE.match(evidence_id.strip()):
+                    errors.append("Evidence ID must follow the format EV-YYYY-NNN (e.g. EV-2026-001).")
+                if not case_id.strip():
+                    errors.append("Case ID is required.")
+                if not description.strip():
+                    errors.append("Item description is required.")
+                if not collection_location.strip():
+                    errors.append("Collection location is required.")
+                if not storage_selection:
+                    errors.append("Please select a storage location.")
+
+                if errors:
+                    for err in errors:
+                        st.error(f"⚠️ {err}")
+                else:
+                    now = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+                    badge_number = st.session_state['current_user_badge']
+                    location_id = extract_id(storage_selection)
+
+                    ev_payload = {
+                        "evidence_id": evidence_id.strip(), "case_id": case_id.strip(),
+                        "item_type": item_type, "description": description.strip(),
+                        "collection_location": collection_location.strip(),
+                        "collected_by_badge": badge_number, "collected_at": now,
+                        "current_location_id": location_id, "digital_hash": None
+                    }
+
+                    transfer_payload = {
+                        "evidence_id": evidence_id.strip(), "transferred_by_badge": badge_number,
+                        "received_by_badge": badge_number, "reason": "Initial Intake",
+                        "transfer_time": now, "previous_hash": "GENESIS_HASH"
+                    }
+
+                    try:
+                        db_manager.insert_evidence(ev_payload)
+                        success = crypto_ledger.process_new_transfer(transfer_payload)
+                        if success:
+                            st.success(f"✅ Evidence {evidence_id.strip()} successfully logged and sealed.")
+                        else:
+                            st.error("Failed to generate cryptographic seal.")
+                    except Exception as e:
+                        st.error(f"Database Error: {e}")
 
     # --- TRANSFER CUSTODY ---
     elif menu == "Transfer Custody":
