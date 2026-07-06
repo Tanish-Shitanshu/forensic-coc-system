@@ -88,6 +88,26 @@ def upgrade_database():
     except Exception as e:
         pass
 
+    # Add password_hash column to personnel (for bcrypt auth)
+    try:
+        cursor.execute(
+            "ALTER TABLE personnel ADD COLUMN IF NOT EXISTS "
+            "password_hash VARCHAR(255) DEFAULT NULL COMMENT 'bcrypt hash — set via db_manager.set_personnel_password()';"
+        )
+        print("  ✓ personnel.password_hash column ensured")
+    except Exception as e:
+        print(f"  ℹ️  password_hash column: {e}")
+
+    # Add notes column to chain_of_custody if missing
+    try:
+        cursor.execute(
+            "ALTER TABLE chain_of_custody ADD COLUMN IF NOT EXISTS "
+            "notes TEXT DEFAULT NULL COMMENT 'Optional officer notes for this transfer';"
+        )
+        print("  ✓ chain_of_custody.notes column ensured")
+    except Exception as e:
+        print(f"  ℹ️  notes column: {e}")
+
     conn.commit()
     cursor.close()
     conn.close()
